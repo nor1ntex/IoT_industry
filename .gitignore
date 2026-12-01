@@ -1,0 +1,7 @@
+﻿*.pem
+*.key
+*.crt
+*.cert
+certs/
+flows_cred.json
+.env

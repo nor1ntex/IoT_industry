@@ -1,0 +1,474 @@
+[
+ {
+  "id": "tab1",
+  "type": "tab",
+  "label": "Fabrica Simulada",
+  "disabled": false,
+  "info": "Simulador manual: M1 esteira, M2 processamento, M3 resfriamento. Nada roda sem clique."
+ },
+ {
+  "id": "tls1",
+  "type": "tls-config",
+  "name": "AWS IoT TLS",
+  "cert": "",
+  "key": "",
+  "ca": "",
+  "certname": "",
+  "keyname": "",
+  "caname": "",
+  "servername": "",
+  "verifyservercert": true,
+  "alpnprotocol": ""
+ },
+ {
+  "id": "broker",
+  "type": "mqtt-broker",
+  "name": "AWS IoT Core",
+  "broker": "COLE-AQUI-SEU-ENDPOINT-ats.iot.us-east-1.amazonaws.com",
+  "port": "8883",
+  "tls": "tls1",
+  "clientid": "nodered-fabrica",
+  "autoConnect": true,
+  "usetls": true,
+  "protocolVersion": "4",
+  "keepalive": "60",
+  "cleansession": true,
+  "autoUnsubscribe": true,
+  "birthTopic": "",
+  "birthQos": "0",
+  "birthPayload": "",
+  "birthMsg": {},
+  "closeTopic": "",
+  "closeQos": "0",
+  "closePayload": "",
+  "closeMsg": {},
+  "willTopic": "",
+  "willQos": "0",
+  "willPayload": "",
+  "willMsg": {},
+  "userProps": "",
+  "sessionExpiry": ""
+ },
+ {
+  "id": "note",
+  "type": "comment",
+  "z": "tab1",
+  "name": "MODO MANUAL: nada publica sozinho. Clique em Amostra.",
+  "info": "Nao ative repeticao (Repeat) em nenhum Inject. Cada clique em Amostra = 3 mensagens MQTT.",
+  "x": 260,
+  "y": 40,
+  "wires": []
+ },
+ {
+  "id": "inj_step",
+  "type": "inject",
+  "z": "tab1",
+  "name": "AMOSTRA (1 clique = 1 amostra)",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "x": 190,
+  "y": 100,
+  "wires": [
+   [
+    "sim"
+   ]
+  ]
+ },
+ {
+  "id": "inj_burst",
+  "type": "inject",
+  "z": "tab1",
+  "name": "AVANCAR 5 AMOSTRAS (1 por segundo)",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "x": 210,
+  "y": 150,
+  "wires": [
+   [
+    "burst"
+   ]
+  ]
+ },
+ {
+  "id": "burst",
+  "type": "function",
+  "z": "tab1",
+  "name": "Rajada manual de 5",
+  "func": "\n// Rajada MANUAL e FINITA: 5 amostras, uma por segundo (15 mensagens), e para sozinha.\nconst N=5;\nif(context.get('busy')){ node.warn('rajada em andamento: aguarde terminar'); return null; }\ncontext.set('busy',true);\nfor(let i=0;i<N;i++){ setTimeout(()=>node.send({payload:Date.now()}), i*1000); }\nsetTimeout(()=>{ context.set('busy',false); node.status({}); }, (N-1)*1000+600);\nnode.status({fill:'blue',shape:'dot',text:'rajada de '+N+' amostras'});\nreturn null;\n",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 450,
+  "y": 150,
+  "wires": [
+   [
+    "sim"
+   ]
+  ]
+ },
+ {
+  "id": "sim",
+  "type": "function",
+  "z": "tab1",
+  "name": "Simulador M1/M2/M3",
+  "func": "\n// MODO MANUAL: 1 execucao = 1 amostra (1 minuto simulado) de cada maquina = 3 mensagens MQTT.\nconst t=Number(msg.payload)||Date.now();\nconst lastT=context.get('lastT')||0;\nif(t-lastT<400){ node.warn('clique ignorado: aguarde 0,5 s entre amostras'); return null; }\ncontext.set('lastT',t);\n\nconst clamp=(x,a,b)=>Math.min(b,Math.max(a,x));\nconst rnd=(s)=>(Math.random()-0.5)*2*s;\nconst lag=(x,tg,k,n)=>x+(tg-x)*k+rnd(n);\nconst r1=(x)=>Math.round(x*10)/10;\nconst f=flow.get('faults')||{};\nconst pw=flow.get('power')||{M1:true,M2:true,M3:true};\nconst spd=flow.get('speed_factor');\nconst sf=(spd===undefined||spd===null)?1:spd;\nlet s=context.get('s');\nif(!s){ s={m1:{speed:20,temp:45,cur:7},m2:{temp:60,vib:3.5,pw:6},m3:{temp:18,pres:2.5,flow:40},n:0,run:Date.now().toString(36)}; }\ns.n+=1;\n\n// M3 - resfriamento\nconst m3on=!!pw.M3;\ns.m3.flow=clamp(lag(s.m3.flow,m3on?(f.cooling_loss?6:40):0,0.5,m3on?0.5:0),0,60);\ns.m3.pres=clamp(lag(s.m3.pres,m3on?(f.cooling_loss?0.7:2.5):0,0.5,m3on?0.03:0),0,5);\nconst effM3=clamp(s.m3.flow/40,0,1);\ns.m3.temp=lag(s.m3.temp,m3on?(18+(1-effM3)*30):25,0.4,0.15);\n\n// M1 - esteira\nconst m1on=!!pw.M1;\ns.m1.speed=clamp(lag(s.m1.speed,m1on?20*sf:0,0.6,m1on?0.2:0),0,40);\ns.m1.temp=lag(s.m1.temp,m1on?(35+s.m1.speed*0.5+(f.m1_overcurrent?35:0)):25,0.35,0.15);\ns.m1.cur=clamp(lag(s.m1.cur,m1on?(3+s.m1.speed*0.2+(f.m1_overcurrent?8:0)):0,0.6,m1on?0.1:0),0,20);\n\n// M2 - processamento: carga vem da M1, resfriamento vem da M3\nconst m2on=!!pw.M2;\nconst load=clamp(s.m1.speed/20,0,1.5);\ns.m2.temp=lag(s.m2.temp,m2on?(50+10*load+(1-effM3)*50+(f.m2_vibration?8:0)):25,0.3,0.2);\ns.m2.vib=clamp(lag(s.m2.vib,m2on?(2+1.5*load+(f.m2_vibration?6:0)):0,0.6,m2on?0.15:0),0,15);\ns.m2.pw=clamp(lag(s.m2.pw,m2on?(3+3*load+Math.max(0,s.m2.temp-60)*0.03):0,0.6,m2on?0.05:0),0,15);\n\n// estado local; a classificacao NORMAL/ATENCAO/CRITICO oficial e feita na Lambda\nconst st1=!m1on?'DESLIGADA':(s.m1.temp>=75||s.m1.cur>=13)?'FALHA':(s.m1.temp>=60||s.m1.cur>=10)?'ALERTA':'OPERANDO';\nconst st2=!m2on?'DESLIGADA':(s.m2.temp>=90||s.m2.vib>=8)?'FALHA':(s.m2.temp>=75||s.m2.vib>=6)?'ALERTA':'OPERANDO';\nconst st3=!m3on?'DESLIGADA':(s.m3.flow<10)?'FALHA':(s.m3.flow<25)?'ALERTA':'OPERANDO';\ncontext.set('s',s);\n\nconst ts=new Date().toISOString();\nconst id=(m)=>m+'-'+s.run+'-'+String(s.n).padStart(6,'0');\nconst thr=(m2on&&st2!=='FALHA')?Math.round(12*load):0;\nreturn [\n {topic:'factory/m1/telemetry',payload:{event_id:id('m1'),machine_id:'M1',timestamp:ts,state:st1,speed_m_min:r1(s.m1.speed),motor_temp_c:r1(s.m1.temp),current_a:r1(s.m1.cur)}},\n {topic:'factory/m2/telemetry',payload:{event_id:id('m2'),machine_id:'M2',timestamp:ts,state:st2,temperature_c:r1(s.m2.temp),vibration_mm_s:r1(s.m2.vib),power_kw:r1(s.m2.pw),throughput_pcs_min:thr}},\n {topic:'factory/m3/telemetry',payload:{event_id:id('m3'),machine_id:'M3',timestamp:ts,state:st3,fluid_temp_c:r1(s.m3.temp),pressure_bar:r1(s.m3.pres),flow_l_min:r1(s.m3.flow)}}\n];\n",
+  "outputs": 3,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 450,
+  "y": 100,
+  "wires": [
+   [
+    "pub",
+    "dbg1"
+   ],
+   [
+    "pub",
+    "dbg2"
+   ],
+   [
+    "pub",
+    "dbg3"
+   ]
+  ]
+ },
+ {
+  "id": "dbg1",
+  "type": "debug",
+  "z": "tab1",
+  "name": "M1",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "x": 700,
+  "y": 60,
+  "wires": []
+ },
+ {
+  "id": "dbg2",
+  "type": "debug",
+  "z": "tab1",
+  "name": "M2",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "x": 700,
+  "y": 100,
+  "wires": []
+ },
+ {
+  "id": "dbg3",
+  "type": "debug",
+  "z": "tab1",
+  "name": "M3",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "x": 700,
+  "y": 140,
+  "wires": []
+ },
+ {
+  "id": "pub",
+  "type": "mqtt out",
+  "z": "tab1",
+  "name": "Publicar no IoT Core",
+  "topic": "",
+  "qos": "1",
+  "retain": "false",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "broker",
+  "x": 730,
+  "y": 220,
+  "wires": []
+ },
+ {
+  "id": "setfault",
+  "type": "function",
+  "z": "tab1",
+  "name": "Aplicar falha / reset",
+  "func": "\nconst p=msg.payload;\nif(p.reset){\n  flow.set('faults',{});\n  flow.set('power',{M1:true,M2:true,M3:true});\n  flow.set('speed_factor',1);\n  flow.set('seen_cmds',[]);\n  return null;\n}\nconst f=flow.get('faults')||{};\nf[p.fault]=!!p.on;\nflow.set('faults',f);\nreturn null;\n",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 450,
+  "y": 440,
+  "wires": [
+   []
+  ]
+ },
+ {
+  "id": "cmdin",
+  "type": "mqtt in",
+  "z": "tab1",
+  "name": "Comandos",
+  "topic": "factory/+/command",
+  "qos": "1",
+  "datatype": "json",
+  "broker": "broker",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 110,
+  "y": 580,
+  "wires": [
+   [
+    "cmdh"
+   ]
+  ]
+ },
+ {
+  "id": "cmdh",
+  "type": "function",
+  "z": "tab1",
+  "name": "Executar comando + ack",
+  "func": "\nconst c=msg.payload;\nif(!c||typeof c!=='object'||!c.command_id||!c.machine_id||!c.action){\n  node.warn('comando invalido descartado');\n  return null;\n}\nconst mid=String(c.machine_id).toUpperCase();\nconst seen=flow.get('seen_cmds')||[];\nlet result='OK', dup=false;\nif(seen.includes(c.command_id)){\n  dup=true; result='DUPLICATE_IGNORED';\n}else{\n  seen.push(c.command_id);\n  if(seen.length>200) seen.shift();\n  flow.set('seen_cmds',seen);\n  const pw=flow.get('power')||{M1:true,M2:true,M3:true};\n  switch(c.action){\n    case 'STOP': pw[mid]=false; break;\n    case 'START': pw[mid]=true; break;\n    case 'REDUCE_SPEED': flow.set('speed_factor',0.5); break;\n    case 'RESTORE_SPEED': flow.set('speed_factor',1); break;\n    default: result='UNKNOWN_ACTION';\n  }\n  flow.set('power',pw);\n}\nreturn {topic:'factory/'+mid.toLowerCase()+'/ack',payload:{\n  command_id:c.command_id,machine_id:mid,action:c.action,result:result,\n  duplicate:dup,timestamp:new Date().toISOString()}};\n",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 340,
+  "y": 580,
+  "wires": [
+   [
+    "pub",
+    "dbgack"
+   ]
+  ]
+ },
+ {
+  "id": "dbgack",
+  "type": "debug",
+  "z": "tab1",
+  "name": "ACK",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "x": 560,
+  "y": 620,
+  "wires": []
+ },
+ {
+  "id": "inj_cooling_loss_1",
+  "type": "inject",
+  "z": "tab1",
+  "name": "LIGAR: Perda de resfriamento (M3)",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"fault\": \"cooling_loss\", \"on\": true}",
+  "payloadType": "json",
+  "x": 170,
+  "y": 300,
+  "wires": [
+   [
+    "setfault"
+   ]
+  ]
+ },
+ {
+  "id": "inj_cooling_loss_0",
+  "type": "inject",
+  "z": "tab1",
+  "name": "LIMPAR: Perda de resfriamento (M3)",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"fault\": \"cooling_loss\", \"on\": false}",
+  "payloadType": "json",
+  "x": 170,
+  "y": 336,
+  "wires": [
+   [
+    "setfault"
+   ]
+  ]
+ },
+ {
+  "id": "inj_m2_vibration_1",
+  "type": "inject",
+  "z": "tab1",
+  "name": "LIGAR: Vibracao excessiva (M2)",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"fault\": \"m2_vibration\", \"on\": true}",
+  "payloadType": "json",
+  "x": 170,
+  "y": 372,
+  "wires": [
+   [
+    "setfault"
+   ]
+  ]
+ },
+ {
+  "id": "inj_m2_vibration_0",
+  "type": "inject",
+  "z": "tab1",
+  "name": "LIMPAR: Vibracao excessiva (M2)",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"fault\": \"m2_vibration\", \"on\": false}",
+  "payloadType": "json",
+  "x": 170,
+  "y": 408,
+  "wires": [
+   [
+    "setfault"
+   ]
+  ]
+ },
+ {
+  "id": "inj_m1_overcurrent_1",
+  "type": "inject",
+  "z": "tab1",
+  "name": "LIGAR: Sobrecorrente (M1)",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"fault\": \"m1_overcurrent\", \"on\": true}",
+  "payloadType": "json",
+  "x": 170,
+  "y": 444,
+  "wires": [
+   [
+    "setfault"
+   ]
+  ]
+ },
+ {
+  "id": "inj_m1_overcurrent_0",
+  "type": "inject",
+  "z": "tab1",
+  "name": "LIMPAR: Sobrecorrente (M1)",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"fault\": \"m1_overcurrent\", \"on\": false}",
+  "payloadType": "json",
+  "x": 170,
+  "y": 480,
+  "wires": [
+   [
+    "setfault"
+   ]
+  ]
+ },
+ {
+  "id": "inj_reset",
+  "type": "inject",
+  "z": "tab1",
+  "name": "RESET geral",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "{\"reset\":true}",
+  "payloadType": "json",
+  "x": 130,
+  "y": 516,
+  "wires": [
+   [
+    "setfault"
+   ]
+  ]
+ }
+]
