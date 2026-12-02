@@ -12,9 +12,9 @@ Node-RED (EC2) --MQTT/TLS--> AWS IoT Core --IoT Rule--> Lambda (validação, reg
 
 | Integrante | Responsabilidade principal | Componente compartilhado |
 | --- | --- | --- |
-| A — NOME | Simulador Node-RED (`node-red/`) | Testes T1–T5 |
-| B — NOME | IoT Core, Rule, Lambda e comandos (`aws/`) | Documento de dados |
-| C — NOME | InfluxDB, Grafana e indicadores (`grafana/`, `ec2/`) | Relatório e apresentação |
+| A — J. G. C. Paulino | Simulador Node-RED (`node-red/`) | Testes T1–T5 |
+| B — Thiago Godoi | IoT Core, Rule, Lambda e comandos (`aws/`) | Documento de dados |
+| C — Vinícius Andrade | InfluxDB, Grafana e indicadores (`grafana/`, `ec2/`) | Relatório e apresentação |
 
 ## Estrutura
 
