@@ -1,0 +1,40 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ConectarSomenteComEsteClientId",
+      "Effect": "Allow",
+      "Action": "iot:Connect",
+      "Resource": "arn:aws:iot:us-east-1:ACCOUNT_ID:client/factory-node-red"
+    },
+    {
+      "Sid": "PublicarTelemetriaEAck",
+      "Effect": "Allow",
+      "Action": "iot:Publish",
+      "Resource": [
+        "arn:aws:iot:us-east-1:ACCOUNT_ID:topic/factory/m1/telemetry",
+        "arn:aws:iot:us-east-1:ACCOUNT_ID:topic/factory/m2/telemetry",
+        "arn:aws:iot:us-east-1:ACCOUNT_ID:topic/factory/m3/telemetry",
+        "arn:aws:iot:us-east-1:ACCOUNT_ID:topic/factory/m1/ack",
+        "arn:aws:iot:us-east-1:ACCOUNT_ID:topic/factory/m2/ack",
+        "arn:aws:iot:us-east-1:ACCOUNT_ID:topic/factory/m3/ack"
+      ]
+    },
+    {
+      "Sid": "AssinarComandos",
+      "Effect": "Allow",
+      "Action": "iot:Subscribe",
+      "Resource": "arn:aws:iot:us-east-1:ACCOUNT_ID:topicfilter/factory/+/command"
+    },
+    {
+      "Sid": "ReceberComandos",
+      "Effect": "Allow",
+      "Action": "iot:Receive",
+      "Resource": [
+        "arn:aws:iot:us-east-1:ACCOUNT_ID:topic/factory/m1/command",
+        "arn:aws:iot:us-east-1:ACCOUNT_ID:topic/factory/m2/command",
+        "arn:aws:iot:us-east-1:ACCOUNT_ID:topic/factory/m3/command"
+      ]
+    }
+  ]
+}

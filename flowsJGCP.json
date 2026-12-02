@@ -1,0 +1,926 @@
+[
+  {
+    "id": "aa10f1ab2c3d4e01",
+    "type": "tab",
+    "label": "Fábrica simulada (M1 M2 M3)",
+    "disabled": false,
+    "info": "Linha de produção simulada: M1 esteira, M2 processamento, M3 resfriamento.\n\nCOMO USAR (nada roda sozinho - não há inject com repetição):\n1. Clique em 'Ligar / rearmar linha'.\n2. Clique em 'Gerar 1 amostra' para cada leitura (3 mensagens MQTT por clique).\n3. Injete uma falha (F1..F4) e gere amostras para ver o efeito.\n4. 'Remover falhas' + 'Ligar / rearmar linha' = recuperação (T5).\n\nVariáveis de ambiente do container: AWS_IOT_ENDPOINT (obrigatória), INFLUX_URL / INFLUX_DB / INFLUX_USER / INFLUX_PASSWORD (só para a contingência)."
+  },
+  {
+    "id": "aa10f1ab2c3d4e20",
+    "type": "comment",
+    "name": "1) PAINEL DO OPERADOR - cliques manuais (nenhum inject repete sozinho)",
+    "info": "Regra do professor: NÃO configurar repetição nos injects. Cada clique em 'Gerar 1 amostra' publica 3 mensagens (M3, M2, M1).\nA rajada é limitada a 10 amostras e para sozinha.",
+    "x": 330,
+    "y": 40,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e21",
+    "type": "inject",
+    "name": "▶ Ligar / rearmar linha (M3→M2→M1)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"START_LINE\"}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 80,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e22",
+    "type": "inject",
+    "name": "⏱ Gerar 1 amostra (3 máquinas)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"STEP\"}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 120,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e23",
+    "type": "inject",
+    "name": "⏩ Rajada: 5 amostras, 1 a cada 3 s (para sozinha)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"BURST\", \"count\": 5, \"interval_ms\": 3000}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 160,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e24",
+    "type": "inject",
+    "name": "⏹ Cancelar rajada",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"BURST_CANCEL\"}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 200,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e25",
+    "type": "inject",
+    "name": "F1 ON - perda de vazão (M3)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"FAULT\", \"fault\": \"F1\", \"on\": true}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 240,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e26",
+    "type": "inject",
+    "name": "F2 ON - superaquecimento (M2)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"FAULT\", \"fault\": \"F2\", \"on\": true}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 280,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e27",
+    "type": "inject",
+    "name": "F3 ON - vibração (M2)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"FAULT\", \"fault\": \"F3\", \"on\": true}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 320,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e28",
+    "type": "inject",
+    "name": "F4 ON - sobrecarga do motor (M1)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"FAULT\", \"fault\": \"F4\", \"on\": true}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 360,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e29",
+    "type": "inject",
+    "name": "✔ Remover todas as falhas (causa)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"CLEAR_FAULTS\"}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 400,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e2a",
+    "type": "inject",
+    "name": "■ Desligar linha (operador)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"STOP_LINE\"}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 440,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e2b",
+    "type": "inject",
+    "name": "ℹ Ver estado no debug",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"STATUS\"}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 480,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e30",
+    "type": "comment",
+    "name": "2) TESTES DE ROBUSTEZ (mensagem inválida e duplicada)",
+    "info": "",
+    "x": 290,
+    "y": 560,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e31",
+    "type": "inject",
+    "name": "Teste: mensagem INVÁLIDA (M2)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"SEND_INVALID\"}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 600,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e32",
+    "type": "inject",
+    "name": "Teste: reenviar última M2 (DUPLICADA)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"RESEND_LAST\", \"machine\": \"M2\"}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 640,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e10",
+    "type": "function",
+    "name": "Simulador da fábrica",
+    "func": "// =====================================================================\n// SIMULADOR DA FÁBRICA — M1 (esteira), M2 (processamento), M3 (resfriamento)\n// Cada amostra = 1 \"minuto simulado\". NÃO há timer automático:\n// a amostra só é gerada por clique (Gerar 1 amostra) ou por uma rajada\n// LIMITADA (máx. 10 amostras), que para sozinha.\n// Valores didáticos — NÃO são limites reais de segurança industrial.\n// =====================================================================\nconst CFG = {\n    AMBIENTE_C: 25,\n    VEL_NOMINAL_M_MIN: 25,      // M1: velocidade nominal da esteira\n    PECAS_POR_METRO: 2,         // produção = velocidade x 2 peças por metro\n    VAZAO_NOMINAL_L_MIN: 50,    // M3: vazão nominal do fluido\n    INERCIA_TERMICA: 0.35,      // fração da distância ao alvo percorrida por amostra\n    INERCIA_VAZAO: 0.5,\n    RAJADA_MAX: 10,             // teto de amostras por rajada (pedido do professor: nada infinito)\n    RAJADA_INTERVALO_MIN_MS: 2000,\n    // Limites LOCAIS do \"CLP\" de cada máquina (definem ALERTA e FALHA no Node-RED).\n    // A classificação NORMAL/ATENCAO/CRITICO é feita na AWS (Lambda).\n    LOCAL: {\n        M1: [{ v: 'motor_temp_c', alerta: 70, trip: 95, dir: 'alto' },\n             { v: 'current_a', alerta: 15, trip: 22, dir: 'alto' }],\n        M2: [{ v: 'temperature_c', alerta: 80, trip: 105, dir: 'alto' },\n             { v: 'vibration_mm_s', alerta: 4.5, trip: 11, dir: 'alto' }],\n        M3: [{ v: 'flow_l_min', alerta: 30, trip: 8, dir: 'baixo' },\n             { v: 'pressure_bar', alerta: 1.5, trip: 0.6, dir: 'baixo' },\n             { v: 'fluid_temp_c', alerta: 30, trip: 45, dir: 'alto' }]\n    }\n};\nconst FALHAS = {\n    F1: 'F1 - Perda de vazão no resfriamento (M3)',\n    F2: 'F2 - Superaquecimento no processamento (M2)',\n    F3: 'F3 - Vibração excessiva no processamento (M2)',\n    F4: 'F4 - Sobrecarga no motor da esteira (M1)'\n};\n\nfunction novoEstado() {\n    return {\n        seq: 0, boot: Date.now().toString(36), episode: 1,\n        faults: { F1: false, F2: false, F3: false, F4: false }, intensity: 1,\n        m1: { state: 'DESLIGADA', speedPct: 100, speed_m_min: 0, motor_temp_c: CFG.AMBIENTE_C, current_a: 0, parts_cycle: 0, parts_total: 0, stop_reason: 'INICIAL' },\n        m2: { state: 'DESLIGADA', temperature_c: CFG.AMBIENTE_C, vibration_mm_s: 0, power_kw: 0, vib_extra: 0, stop_reason: 'INICIAL' },\n        m3: { state: 'DESLIGADA', flow_l_min: 0, pressure_bar: 0, fluid_temp_c: CFG.AMBIENTE_C - 3, stop_reason: 'INICIAL' },\n        last: {}\n    };\n}\n\nfunction rngSemente(seed) { // gerador pseudoaleatório reprodutível (mulberry32)\n    let a = seed >>> 0;\n    return function () {\n        a = (a + 0x6D2B79F5) | 0;\n        let t = Math.imul(a ^ (a >>> 15), 1 | a);\n        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;\n        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;\n    };\n}\n\nconst roda = m => m.state === 'OPERANDO' || m.state === 'ALERTA';\n\n// ---------- física simplificada de 1 amostra ----------\nfunction passo(s, rnd) {\n    const r = rnd || Math.random;\n    const ruido = a => (r() * 2 - 1) * a;\n    const aprox = (x, alvo, k) => x + (alvo - x) * k;\n    const I = s.intensity || 1;\n    const m1 = s.m1, m2 = s.m2, m3 = s.m3, f = s.faults;\n\n    // M3 — resfriamento: vazão -> pressão -> capacidade de resfriar a M2\n    const vazaoAlvo = roda(m3) ? CFG.VAZAO_NOMINAL_L_MIN * (f.F1 ? Math.max(0, 1 - 0.88 * I) : 1) : 0;\n    m3.flow_l_min = Math.max(0, aprox(m3.flow_l_min, vazaoAlvo, CFG.INERCIA_VAZAO) + (roda(m3) ? ruido(0.6) : 0));\n    m3.pressure_bar = roda(m3) ? Math.max(0, 0.4 + 0.052 * m3.flow_l_min + ruido(0.03)) : 0;\n    const resfr = Math.min(1, m3.flow_l_min / CFG.VAZAO_NOMINAL_L_MIN);   // 0 = sem resfriamento, 1 = pleno\n    const calorM2 = roda(m2) ? m2.power_kw / 5.5 : 0;\n    const fluidoAlvo = roda(m3) ? 20 + 4 * calorM2 + 15 * (1 - resfr) : CFG.AMBIENTE_C - 3;\n    m3.fluid_temp_c = aprox(m3.fluid_temp_c, fluidoAlvo, CFG.INERCIA_TERMICA) + ruido(0.15);\n\n    // M1 — velocidade (define a carga da M2)\n    m1.speed_m_min = roda(m1) ? Math.max(0, CFG.VEL_NOMINAL_M_MIN * m1.speedPct / 100 + ruido(0.3)) : 0;\n    const carga = roda(m1) ? m1.speed_m_min / CFG.VEL_NOMINAL_M_MIN : 0.2;\n\n    // M2 — processamento: aquece com carga e com falta de resfriamento (dependência M3 -> M2)\n    if (roda(m2)) {\n        const tempAlvo = 52 + 18 * carga + 42 * (1 - resfr) + (f.F2 ? 30 * I : 0);\n        m2.temperature_c = aprox(m2.temperature_c, tempAlvo, CFG.INERCIA_TERMICA) + ruido(0.3);\n        m2.vib_extra = f.F3 ? aprox(m2.vib_extra, 7.5 * I, 0.5) : aprox(m2.vib_extra, 0, 0.6);\n        m2.vibration_mm_s = Math.max(0, 1.6 + 0.9 * carga + m2.vib_extra + ruido(0.15));\n        m2.power_kw = Math.max(0, 1.5 + 3.8 * carga + 0.03 * Math.max(0, m2.temperature_c - 70) + 0.1 * m2.vib_extra + ruido(0.1));\n    } else {\n        m2.temperature_c = aprox(m2.temperature_c, CFG.AMBIENTE_C, CFG.INERCIA_TERMICA) + ruido(0.2);\n        m2.vib_extra = 0;\n        m2.vibration_mm_s = Math.max(0, 0.1 + ruido(0.05));\n        m2.power_kw = 0;\n    }\n\n    // M1 — corrente e temperatura do motor\n    if (roda(m1)) {\n        m1.current_a = Math.max(0, aprox(m1.current_a, 3 + 0.34 * m1.speed_m_min + (f.F4 ? 12 * I : 0), 0.6) + ruido(0.2));\n        m1.motor_temp_c = aprox(m1.motor_temp_c, CFG.AMBIENTE_C + 10 + m1.speed_m_min + (f.F4 ? 28 * I : 0), CFG.INERCIA_TERMICA) + ruido(0.3);\n    } else {\n        m1.current_a = 0;\n        m1.motor_temp_c = aprox(m1.motor_temp_c, CFG.AMBIENTE_C, CFG.INERCIA_TERMICA) + ruido(0.2);\n    }\n\n    // Produção: só existe com esteira E processamento rodando (sem produção fictícia)\n    m1.parts_cycle = (roda(m1) && roda(m2)) ? Math.round(m1.speed_m_min * CFG.PECAS_POR_METRO) : 0;\n    m1.parts_total += m1.parts_cycle;\n\n    // Proteções locais (ALERTA / FALHA)\n    avaliarLocal(s, 'M3'); avaliarLocal(s, 'M2'); avaliarLocal(s, 'M1');\n}\n\nfunction avaliarLocal(s, id) {\n    const m = s[id.toLowerCase()];\n    if (!roda(m)) return;\n    let alerta = false;\n    for (const lim of CFG.LOCAL[id]) {\n        const x = m[lim.v], alto = lim.dir === 'alto';\n        if (alto ? x >= lim.trip : x <= lim.trip) {   // proteção local: desarma a máquina\n            m.state = 'FALHA'; m.stop_reason = 'TRIP_LOCAL:' + lim.v; return;\n        }\n        // histerese local de 3% para sair do ALERTA\n        const lim2 = m.state === 'ALERTA' ? (alto ? lim.alerta * 0.97 : lim.alerta * 1.03) : lim.alerta;\n        if (alto ? x >= lim2 : x <= lim2) alerta = true;\n    }\n    m.state = alerta ? 'ALERTA' : 'OPERANDO';\n}\n\n// ---------- monta as 3 mensagens de telemetria ----------\nfunction telemetria(s) {\n    s.seq += 1;\n    const ts = new Date().toISOString();\n    const seq = String(s.seq).padStart(6, '0');\n    const r2 = x => Math.round(x * 100) / 100;\n    const ativas = Object.keys(s.faults).filter(k => s.faults[k]).join('|') || 'NONE';\n    const base = (id, m) => ({ event_id: id.toLowerCase() + '-' + s.boot + '-' + seq, machine_id: id, timestamp: ts, state: m.state });\n    const extra = m => ({ stop_reason: roda(m) ? '' : (m.stop_reason || ''), active_faults: ativas, episode: s.episode, seq: s.seq });\n    const p3 = Object.assign(base('M3', s.m3), { fluid_temp_c: r2(s.m3.fluid_temp_c), pressure_bar: r2(s.m3.pressure_bar), flow_l_min: r2(s.m3.flow_l_min) }, extra(s.m3));\n    const p2 = Object.assign(base('M2', s.m2), { temperature_c: r2(s.m2.temperature_c), vibration_mm_s: r2(s.m2.vibration_mm_s), power_kw: r2(s.m2.power_kw) }, extra(s.m2));\n    const p1 = Object.assign(base('M1', s.m1), {\n        speed_m_min: r2(s.m1.speed_m_min), motor_temp_c: r2(s.m1.motor_temp_c), current_a: r2(s.m1.current_a),\n        speed_setpoint_pct: s.m1.speedPct, parts_cycle: s.m1.parts_cycle, production_rate_ppm: s.m1.parts_cycle\n    }, extra(s.m1));\n    s.last = { M3: p3, M2: p2, M1: p1 };\n    return [p3, p2, p1].map(p => ({ topic: 'factory/' + p.machine_id.toLowerCase() + '/telemetry', payload: p }));\n}\n\n// ---------- rearme ordenado M3 -> M2 -> M1 ----------\nfunction rearmar(s) {\n    const out = [];\n    if (s.faults.F1) out.push('M3: rearme BLOQUEADO (F1 ativa: remova a causa)');\n    else if (!roda(s.m3)) { s.m3.state = 'OPERANDO'; s.m3.stop_reason = ''; s.m3.flow_l_min = Math.max(s.m3.flow_l_min, 0.8 * CFG.VAZAO_NOMINAL_L_MIN); out.push('M3 ligada'); }\n    if (!roda(s.m3)) out.push('M2: BLOQUEADA (resfriamento M3 não está operando)');\n    else if (s.faults.F2 || s.faults.F3) out.push('M2: rearme BLOQUEADO (F2/F3 ativa: remova a causa)');\n    else if (!roda(s.m2) && s.m2.temperature_c >= 80) out.push('M2: rearme BLOQUEADO (ainda quente: ' + s.m2.temperature_c.toFixed(1) + ' °C; gere amostras para esfriar)');\n    else if (!roda(s.m2)) { s.m2.state = 'OPERANDO'; s.m2.stop_reason = ''; out.push('M2 ligada'); }\n    if (!roda(s.m2)) out.push('M1: BLOQUEADA (processamento M2 não está operando)');\n    else if (s.faults.F4) out.push('M1: rearme BLOQUEADO (F4 ativa: remova a causa)');\n    else if (!roda(s.m1)) { s.m1.state = 'OPERANDO'; s.m1.stop_reason = ''; s.m1.speedPct = 100; out.push('M1 ligada (100%)'); }\n    return out.join(' | ');\n}\n\n// ---------- dataset offline para a parte opcional (NÃO publica nada na AWS) ----------\nfunction gerarDataset(episodios, semente) {\n    const rnd = rngSemente(semente);\n    const r2 = x => Math.round(x * 100) / 100;\n    const cab = 'episode,step,phase,label,speed_setpoint_pct,m1_state,m1_speed_m_min,m1_motor_temp_c,m1_current_a,m2_state,m2_temperature_c,m2_vibration_mm_s,m2_power_kw,m3_state,m3_fluid_temp_c,m3_pressure_bar,m3_flow_l_min';\n    const linhas = [cab];\n    const opcoes = ['NONE', 'F1', 'F2', 'F3', 'F4'];\n    for (let ep = 1; ep <= episodios; ep++) {\n        const d = novoEstado();\n        d.m3.state = d.m2.state = d.m1.state = 'OPERANDO';\n        d.m3.flow_l_min = 50; d.m3.pressure_bar = 3; d.m3.fluid_temp_c = 24;\n        d.m2.temperature_c = 70; d.m2.power_kw = 5.3; d.m2.vibration_mm_s = 2.5;\n        d.m1.motor_temp_c = 60; d.m1.current_a = 11.5;\n        d.m1.speedPct = Math.round(60 + 40 * rnd());\n        d.intensity = 0.6 + 0.6 * rnd();\n        const falha = opcoes[Math.floor(rnd() * opcoes.length)];\n        for (let k = 0; k < 26; k++) {\n            const fase = k < 6 ? 'antes' : (k < 18 ? 'falha' : 'depois');\n            if (k === 6 && falha !== 'NONE') d.faults[falha] = true;\n            if (k === 18) Object.keys(d.faults).forEach(x => { d.faults[x] = false; });\n            passo(d, rnd);\n            linhas.push([ep, k, fase, fase === 'falha' ? falha : 'NONE', d.m1.speedPct,\n                d.m1.state, r2(d.m1.speed_m_min), r2(d.m1.motor_temp_c), r2(d.m1.current_a),\n                d.m2.state, r2(d.m2.temperature_c), r2(d.m2.vibration_mm_s), r2(d.m2.power_kw),\n                d.m3.state, r2(d.m3.fluid_temp_c), r2(d.m3.pressure_bar), r2(d.m3.flow_l_min)].join(','));\n        }\n    }\n    return linhas.join('\\n') + '\\n';\n}\n\nfunction status(s) {\n    const t = id => { const m = s[id.toLowerCase()]; return id + ':' + m.state; };\n    const cor = ['m1', 'm2', 'm3'].some(k => s[k].state === 'FALHA') ? 'red'\n        : ['m1', 'm2', 'm3'].some(k => s[k].state === 'ALERTA') ? 'yellow'\n        : ['m1', 'm2', 'm3'].every(k => s[k].state === 'DESLIGADA') ? 'grey' : 'green';\n    node.status({ fill: cor, shape: 'dot', text: t('M3') + ' ' + t('M2') + ' ' + t('M1') + ' | amostra ' + s.seq + ' | M2 ' + s.m2.temperature_c.toFixed(1) + '°C | M3 ' + s.m3.flow_l_min.toFixed(1) + 'L/min | M1 ' + s.m1.speedPct + '%' });\n}\n\n// ===================== tratamento da mensagem =====================\nlet s = flow.get('sim');\nif (!s) { s = novoEstado(); flow.set('sim', s); }\nconst p = (msg.payload && typeof msg.payload === 'object') ? msg.payload : { cmd: String(msg.payload || '') };\nconst cmd = String(p.cmd || '').toUpperCase();\nconst log = (texto, extra) => ({ payload: Object.assign({ quando: new Date().toISOString(), evento: texto }, extra || {}) });\n\nfunction umaAmostra() {\n    passo(s);\n    const msgs = telemetria(s);\n    flow.set('sim', s);\n    status(s);\n    return msgs;\n}\n\nswitch (cmd) {\n    case 'STEP':\n        return [umaAmostra(), null, null];\n\n    case 'BURST': {\n        if (context.get('rajada')) return [null, log('Já existe uma rajada em andamento. Use \"Cancelar rajada\".'), null];\n        const total = Math.min(Math.max(1, Number(p.count) || 5), CFG.RAJADA_MAX);\n        const intervalo = Math.max(Number(p.interval_ms) || 3000, CFG.RAJADA_INTERVALO_MIN_MS);\n        const id = Date.now().toString(36);\n        context.set('rajada', id);\n        let n = 0;\n        const tique = () => {\n            if (context.get('rajada') !== id) return;          // cancelada\n            node.send([umaAmostra(), null, null]);\n            n += 1;\n            if (n < total) setTimeout(tique, intervalo);\n            else { context.set('rajada', null); node.send([null, log('Rajada concluída: ' + total + ' amostras'), null]); }\n        };\n        tique();\n        return [null, log('Rajada iniciada: ' + total + ' amostras, 1 a cada ' + intervalo + ' ms (para sozinha)'), null];\n    }\n\n    case 'BURST_CANCEL':\n        context.set('rajada', null);\n        return [null, log('Rajada cancelada'), null];\n\n    case 'START_LINE': {\n        const r = rearmar(s); flow.set('sim', s); status(s);\n        return [null, log('Rearme/partida: ' + r), null];\n    }\n\n    case 'STOP_LINE':\n        ['m1', 'm2', 'm3'].forEach(k => { if (roda(s[k])) { s[k].state = 'DESLIGADA'; s[k].stop_reason = 'OPERADOR'; } });\n        flow.set('sim', s); status(s);\n        return [null, log('Linha desligada pelo operador (M1 -> M2 -> M3)'), null];\n\n    case 'FAULT': {\n        const f = String(p.fault || '').toUpperCase();\n        if (!FALHAS[f]) return [null, log('Falha desconhecida: ' + f), null];\n        s.faults[f] = p.on !== false;\n        s.intensity = Number(p.intensity) > 0 ? Number(p.intensity) : 1;\n        s.episode += 1;\n        flow.set('sim', s); status(s);\n        return [null, log((s.faults[f] ? 'INJETADA: ' : 'REMOVIDA: ') + FALHAS[f], { faults: s.faults }), null];\n    }\n\n    case 'CLEAR_FAULTS':\n        Object.keys(s.faults).forEach(k => { s.faults[k] = false; });\n        s.intensity = 1; s.episode += 1;\n        flow.set('sim', s); status(s);\n        return [null, log('Causas removidas (todas as falhas desligadas). Para voltar a produzir use \"Ligar / rearmar linha\".'), null];\n\n    case 'SEND_INVALID': {\n        const inval = { event_id: 'm2-invalido-' + Date.now(), machine_id: 'M2', timestamp: 'ontem', state: 'VOANDO', temperature_c: 'quente', vibration_mm_s: -5 };\n        return [[{ topic: 'factory/m2/telemetry', payload: inval }], log('Mensagem INVÁLIDA enviada para factory/m2/telemetry (a Lambda deve rejeitar)'), null];\n    }\n\n    case 'RESEND_LAST': {\n        const id = String(p.machine || 'M2').toUpperCase();\n        const ult = s.last && s.last[id];\n        if (!ult) return [null, log('Ainda não há amostra de ' + id + ' para reenviar. Gere 1 amostra antes.'), null];\n        return [[{ topic: 'factory/' + id.toLowerCase() + '/telemetry', payload: ult }], log('Mensagem DUPLICADA reenviada: ' + ult.event_id + ' (a Lambda deve ignorar)'), null];\n    }\n\n    case 'STATUS':\n        status(s);\n        return [null, log('Estado atual', { sim: s }), null];\n\n    case 'DATASET': {\n        const ep = Math.min(Math.max(10, Number(p.episodes) || 60), 400);\n        const csv = gerarDataset(ep, Number(p.seed) || 42);\n        flow.set('dataset_csv', csv);\n        return [null, log('Dataset offline gerado: ' + ep + ' episódios, ' + (csv.split('\\n').length - 2) + ' linhas (nada foi enviado à AWS)'), { payload: csv }];\n    }\n\n    default:\n        return [null, log('Comando de painel desconhecido: ' + cmd), null];\n}\n",
+    "outputs": 3,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "Saída 1: telemetria (msg.topic = factory/mX/telemetry)\nSaída 2: log de eventos do painel\nSaída 3: dataset CSV offline (opcional, não usa AWS)",
+    "x": 640,
+    "y": 300,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e12",
+        "aa10f1ab2c3d4e40"
+      ],
+      [
+        "aa10f1ab2c3d4e41"
+      ],
+      [
+        "aa10f1ab2c3d4e42",
+        "aa10f1ab2c3d4e43"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e40",
+    "type": "debug",
+    "name": "Telemetria enviada",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 940,
+    "y": 240,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e41",
+    "type": "debug",
+    "name": "Log do simulador",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 930,
+    "y": 300,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e12",
+    "type": "mqtt out",
+    "name": "AWS IoT Core (telemetria e ack)",
+    "topic": "",
+    "qos": "1",
+    "retain": "false",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "aa10f1ab2c3d4ebb",
+    "x": 990,
+    "y": 180,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e50",
+    "type": "comment",
+    "name": "3) COMANDOS DA AWS -> atuação simulada -> ACK",
+    "info": "",
+    "x": 270,
+    "y": 720,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e13",
+    "type": "mqtt in",
+    "name": "factory/+/command",
+    "topic": "factory/+/command",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "aa10f1ab2c3d4ebb",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 200,
+    "y": 760,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e11",
+        "aa10f1ab2c3d4e51"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e51",
+    "type": "debug",
+    "name": "Comando recebido (bruto)",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 470,
+    "y": 800,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e52",
+    "type": "inject",
+    "name": "Teste local: REDUCE_SPEED (2º clique = duplicado)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "factory/m1/command",
+    "payload": "{\"command_id\": \"cmd-local-001\", \"machine_id\": \"M1\", \"action\": \"REDUCE_SPEED\", \"value\": 50, \"reason\": \"TESTE_LOCAL\"}",
+    "payloadType": "json",
+    "x": 250,
+    "y": 840,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e11"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e53",
+    "type": "inject",
+    "name": "Teste local: RESTORE_SPEED",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "factory/m1/command",
+    "payload": "{\"command_id\": \"cmd-local-002\", \"machine_id\": \"M1\", \"action\": \"RESTORE_SPEED\", \"reason\": \"TESTE_LOCAL\"}",
+    "payloadType": "json",
+    "x": 200,
+    "y": 880,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e11"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e11",
+    "type": "function",
+    "name": "Executor de comandos (dedup + ACK)",
+    "func": "// =====================================================================\n// EXECUTOR DE COMANDOS (tópico factory/+/command) — atuação simulada\n// - ignora command_id repetido (não atua duas vezes)\n// - aplica a ação na máquina e devolve ACK com o estado resultante\n// Saída 1: ACK -> MQTT (factory/mX/ack)   Saída 2: log\n// =====================================================================\nconst ACOES = ['REDUCE_SPEED', 'RESTORE_SPEED', 'STOP'];\nconst roda = m => m.state === 'OPERANDO' || m.state === 'ALERTA';\nconst agora = () => new Date().toISOString();\n\nlet c = msg.payload;\nif (Buffer.isBuffer(c)) c = c.toString();\nif (typeof c === 'string') {\n    try { c = JSON.parse(c); } catch (e) {\n        node.status({ fill: 'red', shape: 'ring', text: 'comando com JSON inválido' });\n        return [null, { payload: { quando: agora(), evento: 'Comando ignorado: JSON inválido', bruto: String(msg.payload).slice(0, 200) } }];\n    }\n}\nc = c || {};\nconst s = flow.get('sim');\nconst id = String(c.command_id || '');\nconst maq = String(c.machine_id || '').toUpperCase();\nconst acao = String(c.action || '').toUpperCase();\nconst topicoMaq = (String(msg.topic || '').split('/')[1] || '').toUpperCase();   // factory/m1/command -> M1\n\nfunction responder(status, detalhe) {\n    const m = s && maq && s[maq.toLowerCase()];\n    const ack = {\n        command_id: id || 'sem-id', machine_id: maq || topicoMaq || 'DESCONHECIDA', action: acao || 'DESCONHECIDA',\n        status: status, detail: detalhe, resulting_state: m ? m.state : 'DESCONHECIDO',\n        speed_setpoint_pct: s ? s.m1.speedPct : null, received_at: agora(), timestamp: agora()\n    };\n    const destino = (maq || topicoMaq || 'm1').toLowerCase();\n    node.status({ fill: status === 'EXECUTED' ? 'green' : (status === 'REJECTED' ? 'red' : 'yellow'), shape: 'dot', text: acao + ' ' + maq + ' -> ' + status });\n    return [{ topic: 'factory/' + destino + '/ack', payload: ack }, { payload: Object.assign({ quando: agora(), evento: 'Comando ' + status }, { comando: c, ack: ack }) }];\n}\n\nif (!s) return responder('REJECTED', 'Simulador ainda não iniciado (clique em Ligar / rearmar linha)');\nif (!id || !['M1', 'M2', 'M3'].includes(maq) || !acao) return responder('REJECTED', 'Campos obrigatórios ausentes ou inválidos (command_id, machine_id, action)');\nif (msg.topic !== 'contingencia' && topicoMaq && topicoMaq !== maq) return responder('REJECTED', 'machine_id não corresponde ao tópico ' + msg.topic);\n\n// Proteção contra duplicação: o mesmo command_id nunca atua duas vezes\nconst vistos = flow.get('cmd_vistos') || [];\nif (vistos.includes(id)) return responder('DUPLICATE_IGNORED', 'command_id já executado; nenhuma atuação repetida');\nvistos.push(id);\nwhile (vistos.length > 200) vistos.shift();\nflow.set('cmd_vistos', vistos);\n\nif (!ACOES.includes(acao)) return responder('REJECTED', 'Ação desconhecida: ' + acao);\nconst m = s[maq.toLowerCase()];\nlet status = 'EXECUTED', detalhe = '';\n\nif (acao === 'REDUCE_SPEED' || acao === 'RESTORE_SPEED') {\n    if (maq !== 'M1') return responder('REJECTED', acao + ' só se aplica à esteira M1');\n    const alvo = acao === 'RESTORE_SPEED' ? 100 : Math.min(100, Math.max(20, Number(c.value) || 50));\n    if (s.m1.speedPct === alvo) { status = 'ALREADY_IN_STATE'; detalhe = 'Esteira já estava em ' + alvo + '%'; }\n    else { detalhe = 'Velocidade da esteira: ' + s.m1.speedPct + '% -> ' + alvo + '%'; s.m1.speedPct = alvo; }\n} else if (acao === 'STOP') {\n    if (!roda(m)) { status = 'ALREADY_IN_STATE'; detalhe = maq + ' já estava ' + m.state; }\n    else { m.state = 'DESLIGADA'; m.stop_reason = 'CMD:' + (c.reason || 'AWS'); detalhe = maq + ' parada por comando AWS (' + (c.reason || '') + ')'; }\n}\nflow.set('sim', s);\nreturn responder(status, detalhe);\n",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "Executa REDUCE_SPEED, RESTORE_SPEED e STOP.\ncommand_id repetido = DUPLICATE_IGNORED (sem nova atuação).\nSaída 1: ACK para factory/mX/ack\nSaída 2: log",
+    "x": 560,
+    "y": 760,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e12",
+        "aa10f1ab2c3d4e54"
+      ],
+      [
+        "aa10f1ab2c3d4e55"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e54",
+    "type": "debug",
+    "name": "ACK enviado",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 830,
+    "y": 740,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e55",
+    "type": "debug",
+    "name": "Log de comandos",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 840,
+    "y": 780,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e60",
+    "type": "comment",
+    "name": "4) CONTINGÊNCIA - só se a Lambda NÃO puder publicar comandos (Learner Lab)",
+    "info": "Se o iot:Publish da Lambda for negado, ela grava o comando no InfluxDB com status PENDING.\nEste botão busca os pendentes (últimos 15 min) e entrega ao mesmo executor. Duplicados são ignorados.\nRequer no container: INFLUX_URL, INFLUX_DB, INFLUX_USER, INFLUX_PASSWORD; e porta 8086 liberada para o IP desta EC2.",
+    "x": 350,
+    "y": 960,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e61",
+    "type": "inject",
+    "name": "Buscar comandos PENDING no InfluxDB",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"FETCH\"}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 1000,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e62"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e62",
+    "type": "function",
+    "name": "Monta consulta",
+    "func": "const url = (env.get('INFLUX_URL') || '').replace(/\\/$/, '');\nif (!url) { node.warn('Defina INFLUX_URL (ex.: http://IP_PRIVADO_INFLUX:8086) no container do Node-RED'); return null; }\nconst q = `SELECT \"payload\" FROM \"commands\" WHERE \"status\" = 'PENDING' AND time > now() - 15m`;\nmsg.url = url + '/query?db=' + encodeURIComponent(env.get('INFLUX_DB') || 'factory') + '&q=' + encodeURIComponent(q);\nmsg.method = 'GET';\nmsg.headers = { Authorization: 'Basic ' + Buffer.from((env.get('INFLUX_USER') || '') + ':' + (env.get('INFLUX_PASSWORD') || '')).toString('base64') };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "",
+    "x": 470,
+    "y": 1000,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e63"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e63",
+    "type": "http request",
+    "name": "Consulta InfluxDB",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 660,
+    "y": 1000,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e64"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e64",
+    "type": "function",
+    "name": "Extrai comandos PENDING",
+    "func": "if (msg.statusCode && msg.statusCode !== 200) { node.warn('InfluxDB respondeu ' + msg.statusCode + ': ' + JSON.stringify(msg.payload)); return null; }\nconst res = ((msg.payload || {}).results || [])[0] || {};\nif (res.error) { node.warn('Erro InfluxQL: ' + res.error); return null; }\nconst saida = [];\nfor (const serie of (res.series || [])) {\n    const i = serie.columns.indexOf('payload');\n    for (const v of serie.values) { try { saida.push({ topic: 'contingencia', payload: JSON.parse(v[i]) }); } catch (e) { } }\n}\nnode.status({ fill: saida.length ? 'green' : 'grey', shape: 'dot', text: saida.length + ' comando(s) pendente(s)' });\nif (!saida.length) return null;\nreturn [saida];",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "",
+    "x": 870,
+    "y": 1000,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e11"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e70",
+    "type": "comment",
+    "name": "5) OPCIONAL SageMaker - dataset offline (NÃO envia nada para a AWS)",
+    "info": "Gera um CSV rotulado rodando o mesmo simulador em memória (semente fixa = reprodutível).\nDownload no navegador: http://IP_DO_NODE_RED/dataset.csv",
+    "x": 330,
+    "y": 1080,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e71",
+    "type": "inject",
+    "name": "Gerar dataset offline (80 episódios)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"cmd\": \"DATASET\", \"episodes\": 80, \"seed\": 42}",
+    "payloadType": "json",
+    "x": 230,
+    "y": 1120,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e10"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e42",
+    "type": "file",
+    "name": "Salva /data/dataset_fabrica.csv",
+    "filename": "/data/dataset_fabrica.csv",
+    "filenameType": "str",
+    "appendNewline": false,
+    "createDir": true,
+    "overwriteFile": "true",
+    "encoding": "utf8",
+    "x": 900,
+    "y": 360,
+    "wires": [
+      []
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e43",
+    "type": "debug",
+    "name": "Dataset (prévia)",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 930,
+    "y": 400,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e72",
+    "type": "http in",
+    "name": "",
+    "url": "/dataset.csv",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 200,
+    "y": 1160,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e73"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e73",
+    "type": "function",
+    "name": "Entrega o CSV",
+    "func": "const csv = flow.get('dataset_csv');\nif (!csv) { msg.statusCode = 404; msg.payload = 'Dataset ainda não gerado: clique em \"Gerar dataset offline\" no Node-RED.'; return msg; }\nmsg.payload = csv;\nmsg.headers = { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename=\"dataset_fabrica.csv\"' };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "info": "",
+    "x": 430,
+    "y": 1160,
+    "wires": [
+      [
+        "aa10f1ab2c3d4e74"
+      ]
+    ],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4e74",
+    "type": "http response",
+    "name": "",
+    "statusCode": "",
+    "headers": {},
+    "x": 630,
+    "y": 1160,
+    "wires": [],
+    "z": "aa10f1ab2c3d4e01"
+  },
+  {
+    "id": "aa10f1ab2c3d4ebb",
+    "type": "mqtt-broker",
+    "name": "AWS IoT Core",
+    "broker": "${AWS_IOT_ENDPOINT}",
+    "port": "8883",
+    "tls": "aa10f1ab2c3d4ecc",
+    "clientid": "factory-node-red",
+    "autoConnect": true,
+    "usetls": true,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthRetain": "false",
+    "birthPayload": "",
+    "birthMsg": {},
+    "closeTopic": "",
+    "closeQos": "0",
+    "closeRetain": "false",
+    "closePayload": "",
+    "closeMsg": {},
+    "willTopic": "",
+    "willQos": "0",
+    "willRetain": "false",
+    "willPayload": "",
+    "willMsg": {},
+    "userProps": "",
+    "sessionExpiry": ""
+  },
+  {
+    "id": "aa10f1ab2c3d4ecc",
+    "type": "tls-config",
+    "name": "Certificados AWS IoT (arquivos em /certs)",
+    "cert": "/certs/device.pem.crt",
+    "key": "/certs/private.pem.key",
+    "ca": "/certs/AmazonRootCA1.pem",
+    "certname": "",
+    "keyname": "",
+    "caname": "",
+    "servername": "",
+    "verifyservercert": true,
+    "alpnprotocol": ""
+  }
+]

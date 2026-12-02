@@ -1,7 +1,14 @@
-﻿*.pem
+# NUNCA versionar certificados, chaves, tokens ou senhas
+*.pem
 *.key
 *.crt
-*.cert
 certs/
-flows_cred.json
+*.p12
 .env
+*.env
+labsuser*
+# lixo local
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
